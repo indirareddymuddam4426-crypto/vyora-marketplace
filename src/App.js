@@ -1,5 +1,11 @@
  import React, { useState, useEffect } from "react";
 const API_URL = "https://" + "vyora-backend-yey1" + ".onrender.com";
+const CATEGORY_IMAGES = {
+  Vegetables: "https://" + "https://pexels.com",
+  Fruits: "https://" + "https://pexels.com",
+  Grains: "https://" + "https://pexels.com",
+  Dairy: "https://" + "https://pexels.com"
+};
 
 
 export default function App() {
@@ -398,7 +404,14 @@ export default function App() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 18 }}>
                 {products.map((p) => (
                   <div key={p.product_id} style={{ background: "#fff", borderRadius: 12, overflow: "hidden", boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }}>
-                    <img src={p.image} alt={p.name} style={{ width: "100%", height: 150, objectFit: "cover" }} />
+                     <img
+  src={CATEGORY_IMAGES[p.category] || p.image}
+  onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = CATEGORY_IMAGES.Vegetables; }}
+  alt={p.name}
+  style={{ width: "100%", height: 150, objectFit: "cover" }}
+/>
+
+
                     <div style={{ padding: 14 }}>
                       <span style={{ fontSize: 11, background: "#dcfce7", color: "#166534", padding: "3px 8px", borderRadius: 12, fontWeight: 600 }}>{p.category}</span>
                       <h3 style={{ margin: "8px 0 4px" }}>{p.name}</h3>
@@ -500,7 +513,14 @@ export default function App() {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 18 }}>
               {myProducts.map((p) => (
                 <div key={p.product_id} style={{ background: "#fff", borderRadius: 12, padding: 14, boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }}>
-                  <img src={p.image} alt={p.name} style={{ width: "100%", height: 130, objectFit: "cover", borderRadius: 8 }} />
+                  <img
+  src={CATEGORY_IMAGES[p.category] || p.image}
+  onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = CATEGORY_IMAGES.Vegetables; }}
+  alt={p.name}
+  style={{ width: "100%", height: 130, objectFit: "cover", borderRadius: 8 }}
+/>
+
+
                   <h3 style={{ margin: "10px 0 4px" }}>{p.name}</h3>
                   <p style={{ margin: "0 0 10px", fontSize: 13, color: "#475569" }}>₹{p.price} • Stock: {p.stock_qty}</p>
                   <div style={{ display: "flex", gap: 8 }}>
