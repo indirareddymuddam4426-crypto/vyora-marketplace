@@ -1,6 +1,6 @@
  import React, { useState, useEffect } from "react";
+const API_URL = "https://" + "vyora-backend-yey1" + ".onrender.com";
 
-const API_URL = "https://onrender.com";
 
 export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem("vyora_token") || "");
