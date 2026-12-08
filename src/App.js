@@ -1,410 +1,535 @@
-import React, { useState, useEffect } from 'react';
+ import React, { useState, useEffect } from "react";
 
-const USERS_TABLE = [
-    { user_id: "F101", name: "Ramesh", role: "farmer", village: "Pochampally" },
-    { user_id: "F102", name: "Lakshmi", role: "farmer", village: "Warangal" },
-    { user_id: "C201", name: "Indira", role: "customer", village: "Hyderabad" }
-];
-
-const SUPABASE_URL = "https://sfguhtleqiwvvbmukcvq.supabase.co";
-const SUPABASE_KEY = "sb_publishable_0bNuA2dHkC3Mu1j5mJbkyw__7JE4xux";
-
-const headers = {
-    "apikey": SUPABASE_KEY,
-    "Authorization": "Bearer " + SUPABASE_KEY,
-    "Content-Type": "application/json",
-    "Prefer": "return=representation"
-};
-
-const VYORA_BG = "https://i.ibb.co/GffBnkCk/VYORAA.png";
-
-const PHOTOS = {
-    honey: "https://images.pexels.com/photos/302163/pexels-photo-302163.jpeg?auto=compress&cs=tinysrgb&w=600",
-    custard: "https://images.pexels.com/photos/5945755/pexels-photo-5945755.jpeg?auto=compress&cs=tinysrgb&w=600",
-    coconut: "https://images.pexels.com/photos/322483/pexels-photo-322483.jpeg?auto=compress&cs=tinysrgb&w=600",
-    tomato: "https://images.pexels.com/photos/533280/pexels-photo-533280.jpeg?auto=compress&cs=tinysrgb&w=600",
-    milk: "https://images.pexels.com/photos/248412/pexels-photo-248412.jpeg?auto=compress&cs=tinysrgb&w=600",
-    brinjal: "https://images.pexels.com/photos/321551/pexels-photo-321551.jpeg?auto=compress&cs=tinysrgb&w=600",
-    carrot: "https://images.pexels.com/photos/143133/pexels-photo-143133.jpeg?auto=compress&cs=tinysrgb&w=600",
-    paneer: "https://images.pexels.com/photos/821365/pexels-photo-821365.jpeg?auto=compress&cs=tinysrgb&w=600",
-    corn: "https://images.pexels.com/photos/547263/pexels-photo-547263.jpeg?auto=compress&cs=tinysrgb&w=600",
-    default: "https://images.pexels.com/photos/1656663/pexels-photo-1656663.jpeg?auto=compress&cs=tinysrgb&w=600"
-};
-
-const FALLBACK_PRODUCTS = [
-    { product_id: 1, farmer_id: "F101", name: "Organic Forest Honey", category: "Dairy & Honey", price: 350, stock_qty: 10, image: PHOTOS.honey },
-    { product_id: 2, farmer_id: "F101", name: "Custard Apple (Sitaphal)", category: "Fruits", price: 120, stock_qty: 25, image: PHOTOS.custard },
-    { product_id: 3, farmer_id: "F102", name: "Tender Green Coconut", category: "Fruits", price: 45, stock_qty: 40, image: PHOTOS.coconut },
-    { product_id: 4, farmer_id: "F101", name: "Country Tomato", category: "Vegetables", price: 40, stock_qty: 50, image: PHOTOS.tomato },
-    { product_id: 5, farmer_id: "F102", name: "Farm Fresh Milk (1L)", category: "Dairy & Honey", price: 65, stock_qty: 20, image: PHOTOS.milk },
-    { product_id: 6, farmer_id: "F102", name: "Custard Apple (Sitaphal)", category: "Fruits", price: 95, stock_qty: 18, image: PHOTOS.custard },
-    { product_id: 7, farmer_id: "F101", name: "Purple Brinjal", category: "Vegetables", price: 45, stock_qty: 35, image: PHOTOS.brinjal },
-    { product_id: 8, farmer_id: "F102", name: "Red Carrot", category: "Vegetables", price: 50, stock_qty: 40, image: PHOTOS.carrot },
-    { product_id: 9, farmer_id: "F101", name: "Fresh Malai Paneer", category: "Dairy & Honey", price: 180, stock_qty: 15, image: PHOTOS.paneer },
-    { product_id: 10, farmer_id: "F102", name: "Village Sweet Corn", category: "Vegetables", price: 35, stock_qty: 45, image: PHOTOS.corn }
-];
-
-const getSmartImage = (name, customUrl) => {
-    if (customUrl && customUrl.trim()) return customUrl.trim();
-    const lower = name.toLowerCase();
-    for (let key of Object.keys(PHOTOS)) {
-        if (lower.includes(key)) return PHOTOS[key];
-    }
-    return PHOTOS.default;
-};
+const API_URL = "https://onrender.com";
 
 export default function App() {
-    const [products, setProducts] = useState(FALLBACK_PRODUCTS);
-    const [orders, setOrders] = useState([]);
-    const [cloudStatus, setCloudStatus] = useState("Connecting...");
+  const [token, setToken] = useState(() => localStorage.getItem("vyora_token") || "");
+  const [currentUser, setCurrentUser] = useState(() => {
+    const saved = localStorage.getItem("vyora_user");
+    return saved ? JSON.parse(saved) : null;
+  });
 
-    const [currentUser, setCurrentUser] = useState(null);
-    const [loginInput, setLoginInput] = useState("");
-    const [loginError, setLoginError] = useState("");
-    const [selectedCategory, setSelectedCategory] = useState("All");
-    const [searchQuery, setSearchQuery] = useState("");
-    const [sortOrder, setSortOrder] = useState("default");
-    const [cart, setCart] = useState([]);
+  const [authMode, setAuthMode] = useState("login");
+  const [formData, setFormData] = useState({ user_id: "", name: "", role: "customer", village: "", password: "" });
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
 
-    const [newName, setNewName] = useState("");
-    const [newCategory, setNewCategory] = useState("Vegetables");
-    const [newPrice, setNewPrice] = useState("");
-    const [newStock, setNewStock] = useState("");
-    const [newImage, setNewImage] = useState("");
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [cart, setCart] = useState([]);
+  const [activeTab, setActiveTab] = useState("shop");
+  const [loading, setLoading] = useState(false);
+  const [toast, setToast] = useState("");
 
-    const [profileOpen, setProfileOpen] = useState(false);
-    const [showHistory, setShowHistory] = useState(false);
+  const [newProd, setNewProd] = useState({
+    name: "",
+    category: "Vegetables",
+    price: "",
+    stock_qty: "",
+    image: "https://unsplash.com"
+  });
 
-    const loadCloudData = async () => {
-        try {
-            const [prodRes, ordRes] = await Promise.all([
-                fetch(SUPABASE_URL + "/rest/v1/products?select=*&order=product_id.asc", { headers }),
-                fetch(SUPABASE_URL + "/rest/v1/orders?select=*&order=order_id.desc", { headers })
-            ]);
-            if (prodRes.ok) {
-                const prodData = await prodRes.json();
-                if (Array.isArray(prodData) && prodData.length > 0) {
-                    setProducts(prodData);
-                }
-                setCloudStatus("🟢 Live Cloud");
-            } else {
-                setCloudStatus("⚠️ Local Fallback");
-            }
-            if (ordRes.ok) {
-                const ordData = await ordRes.json();
-                if (Array.isArray(ordData)) setOrders(ordData);
-            }
-        } catch (err) {
-            setCloudStatus("⚠️ Offline Mode");
-        }
-    };
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 3500);
+  };
 
-    useEffect(() => {
-        loadCloudData();
-    }, []);
+  const fetchProducts = async (cat = selectedCategory) => {
+    setLoading(true);
+    try {
+      const url = cat === "All" ? `${API_URL}/products` : `${API_URL}/products?category=${encodeURIComponent(cat)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (Array.isArray(data)) setProducts(data);
+    } catch (err) {
+      console.error("Fetch products error:", err);
+    }
+    setLoading(false);
+  };
 
-    const handleLogin = () => {
-        const user = USERS_TABLE.find(u => u.user_id.toUpperCase() === loginInput.trim().toUpperCase());
-        if (!user) return setLoginError("Invalid ID! Try F101, F102, or C201");
-        setCurrentUser(user); setLoginError(""); setLoginInput(""); setProfileOpen(false); setShowHistory(false);
-        loadCloudData();
-    };
+  const fetchOrders = async (authToken = token) => {
+    if (!authToken) return;
+    try {
+      const res = await fetch(`${API_URL}/orders`, {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      const data = await res.json();
+      if (Array.isArray(data)) setOrders(data);
+    } catch (err) {
+      console.error("Fetch orders error:", err);
+    }
+  };
 
-    const handleLogout = () => {
-        setCurrentUser(null); setCart([]); setProfileOpen(false); setShowHistory(false);
-    };
+  useEffect(() => {
+    if (currentUser && token) {
+      fetchProducts(selectedCategory);
+      fetchOrders(token);
+    }
+  }, [currentUser, selectedCategory]);
 
-    const handleAddProduct = async (e) => {
-        e.preventDefault();
-        if (!newName || !newPrice || !newStock) return;
-        const newItem = {
-            product_id: Date.now(),
-            farmer_id: currentUser.user_id,
-            name: newName,
-            category: newCategory,
-            price: Number(newPrice),
-            stock_qty: Number(newStock),
-            image: getSmartImage(newName, newImage)
-        };
-        setProducts([...products, newItem]);
-        setNewName(""); setNewPrice(""); setNewStock(""); setNewImage("");
-        await fetch(SUPABASE_URL + "/rest/v1/products", {
-            method: "POST",
-            headers,
-            body: JSON.stringify(newItem)
-        });
-    };
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthLoading(true);
 
-    const handleDeleteProduct = async (id) => {
-        setProducts(products.filter(p => p.product_id !== id));
-        await fetch(SUPABASE_URL + "/rest/v1/products?product_id=eq." + id, {
-            method: "DELETE",
-            headers
-        });
-    };
+    const endpoint = authMode === "login" ? "/login" : "/signup";
+    const payload =
+      authMode === "login"
+        ? { user_id: formData.user_id, password: formData.password }
+        : formData;
 
-    const handleUpdateStock = async (id, change) => {
-        const target = products.find(p => p.product_id === id);
-        if (!target || target.stock_qty + change < 0) return;
-        const updatedQty = target.stock_qty + change;
-        setProducts(products.map(p => p.product_id === id ? { ...p, stock_qty: updatedQty } : p));
-        await fetch(SUPABASE_URL + "/rest/v1/products?product_id=eq." + id, {
-            method: "PATCH",
-            headers,
-            body: JSON.stringify({ stock_qty: updatedQty })
-        });
-    };
+    try {
+      const res = await fetch(`${API_URL}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
 
-    const handleAddToCart = (product) => {
-        if (product.stock_qty <= 0) return;
-        const existing = cart.find(item => item.product_id === product.product_id);
-        if (existing) {
-            if (existing.qty >= product.stock_qty) return alert("Maximum available stock reached!");
-            setCart(cart.map(item => item.product_id === product.product_id ? { ...item, qty: item.qty + 1 } : item));
-        } else {
-            setCart([...cart, { ...product, qty: 1 }]);
-        }
-    };
+      if (!res.ok) {
+        setAuthError(data.error || "Authentication failed");
+        setAuthLoading(false);
+        return;
+      }
 
-    const handleUpdateCartQty = (id, change) => {
-        const product = products.find(p => p.product_id === id);
-        const cartItem = cart.find(item => item.product_id === id);
-        if (cartItem.qty + change > product.stock_qty) return alert("Maximum available stock reached!");
-        setCart(cart.map(item => item.product_id === id ? { ...item, qty: item.qty + change } : item).filter(item => item.qty >= 1));
-    };
+      localStorage.setItem("vyora_token", data.token);
+      localStorage.setItem("vyora_user", JSON.stringify(data.user));
+      setToken(data.token);
+      setCurrentUser(data.user);
+      setActiveTab(data.user.role === "farmer" ? "farmer" : "shop");
+      showToast(`Welcome, ${data.user.name}!`);
+    } catch (err) {
+      setAuthError("Server waking up—please wait 15 seconds and click again.");
+    }
+    setAuthLoading(false);
+  };
 
-    let totalBill = 0;
-    cart.forEach(item => { totalBill += item.price * item.qty; });
+  const handleLogout = () => {
+    localStorage.removeItem("vyora_token");
+    localStorage.removeItem("vyora_user");
+    setToken("");
+    setCurrentUser(null);
+    setCart([]);
+  };
 
-    const handleCheckout = async () => {
-        const newOrder = { order_id: Date.now(), customer_id: currentUser.user_id, items: cart, total: totalBill };
-        const updatedLocal = products.map(prod => {
-            const cartItem = cart.find(c => c.product_id === prod.product_id);
-            return cartItem ? { ...prod, stock_qty: prod.stock_qty - cartItem.qty } : prod;
-        });
-        setProducts(updatedLocal);
-        setOrders([newOrder, ...orders]);
-        for (let cartItem of cart) {
-            const prod = products.find(p => p.product_id === cartItem.product_id);
-            const newQty = prod.stock_qty - cartItem.qty;
-            await fetch(SUPABASE_URL + "/rest/v1/products?product_id=eq." + prod.product_id, {
-                method: "PATCH",
-                headers,
-                body: JSON.stringify({ stock_qty: newQty })
-            });
-        }
-        await fetch(SUPABASE_URL + "/rest/v1/orders", {
-            method: "POST",
-            headers,
-            body: JSON.stringify(newOrder)
-        });
-        setCart([]);
-        alert("Order Placed & Synced to Cloud!");
-    };
+  const addToCart = (product) => {
+    if (product.stock_qty <= 0) return;
+    const existing = cart.find((item) => item.product_id === product.product_id);
+    if (existing) {
+      if (existing.qty >= product.stock_qty) return showToast("Max available stock reached!");
+      setCart(cart.map((item) => (item.product_id === product.product_id ? { ...item, qty: item.qty + 1 } : item)));
+    } else {
+      setCart([...cart, { ...product, qty: 1 }]);
+    }
+    showToast(`Added ${product.name} to basket`);
+  };
 
-    const fullDashboardStyle = {
-        minHeight: "100vh",
-        width: "100%",
-        backgroundColor: "#f8fafc",
-        fontFamily: "sans-serif",
-        boxSizing: "border-box"
-    };
+  const updateCartQty = (id, change) => {
+    setCart(
+      cart
+        .map((item) => (item.product_id === id ? { ...item, qty: item.qty + change } : item))
+        .filter((item) => item.qty >= 1)
+    );
+  };
 
-    const innerContainerStyle = {
-        maxWidth: "1050px",
-margin: "0 auto",
-padding: "20px"
-};
-const renderNavbar = () => React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 24px", backgroundColor: "white", borderBottom: "2px solid #dcfce7", boxShadow: "0 2px 8px rgba(0,0,0,0.04)", position: "sticky", top: 0, zIndex: 20 } },
-React.createElement("div", null,
-React.createElement("h2", { style: { margin: 0, color: "#15803d", fontSize: "24px", letterSpacing: "2px" } }, "VYORA"),
-React.createElement("small", { style: { color: "#64748b", fontWeight: "500" } }, currentUser.role === "farmer" ? "Farmer Seller Portal" : "Direct Farm-to-Home Storefront")
-),
-React.createElement("div", { style: { display: "flex", alignItems: "center", gap: "10px", position: "relative" } },
-React.createElement("span", { style: { fontSize: "12px", color: "#475569", backgroundColor: "#f1f5f9", padding: "5px 10px", borderRadius: "12px" } }, cloudStatus),
-React.createElement("button", {
-onClick: loadCloudData,
-style: { padding: "7px 12px", borderRadius: "16px", border: "1px solid #cbd5e1", backgroundColor: "white", cursor: "pointer", fontSize: "12px", fontWeight: "bold" }
-}, "🔄 Sync"),
-React.createElement("button", {
-onClick: () => setProfileOpen(!profileOpen),
-style: { display: "flex", alignItems: "center", gap: "8px", padding: "8px 16px", borderRadius: "20px", border: "1px solid #86efac", backgroundColor: "#f0fdf4", color: "#15803d", cursor: "pointer", fontWeight: "bold" }
-}, "👤 " + currentUser.name + " ▾"),
-profileOpen && React.createElement("div", { style: { position: "absolute", right: 0, top: "44px", width: "225px", backgroundColor: "white", border: "1px solid #cbd5e1", borderRadius: "10px", boxShadow: "0 6px 16px rgba(0,0,0,0.15)", padding: "12px", zIndex: 30 } },
-React.createElement("p", { style: { margin: "0 0 4px", fontWeight: "bold" } }, currentUser.name + " (" + currentUser.user_id + ")"),
-React.createElement("p", { style: { margin: "0 0 10px", fontSize: "12px", color: "#64748b" } }, "📍 " + currentUser.village + " • " + currentUser.role.toUpperCase()),
-React.createElement("button", {
-onClick: () => { setShowHistory(!showHistory); setProfileOpen(false); loadCloudData(); },
-style: { width: "100%", textAlign: "left", padding: "8px", marginBottom: "6px", backgroundColor: "#f0fdf4", color: "#15803d", border: "1px solid #bbf7d0", borderRadius: "6px", cursor: "pointer", fontWeight: "bold" }
-}, showHistory ? "← Back to Dashboard" : (currentUser.role === "farmer" ? "💰 Sales History" : "📦 My Order History")),
-React.createElement("button", {
-onClick: handleLogout,
-style: { width: "100%", textAlign: "left", padding: "8px", backgroundColor: "#fef2f2", color: "#dc2626", border: "1px solid #fecaca", borderRadius: "6px", cursor: "pointer", fontWeight: "bold" }
-}, "🚪 Logout")
-)
-)
-);
-if (!currentUser) {
-return React.createElement("div", {
-style: {
-minHeight: "100vh",
-backgroundImage: "url('" + VYORA_BG + "')",
-backgroundSize: "cover",
-backgroundPosition: "center",
-paddingLeft: "16px",
-paddingRight: "16px",
-paddingTop: "40px",
-paddingBottom: "45px",
-display: "flex",
-flexDirection: "column",
-alignItems: "center",
-justifyContent: "flex-end",
-fontFamily: "sans-serif",
-boxSizing: "border-box"
+  const handleCheckout = async () => {
+    if (cart.length === 0) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/orders`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          items: cart.map((i) => ({ product_id: i.product_id, name: i.name, qty: i.qty }))
+        })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showToast(`⚠️ ${data.error}`);
+        await fetchProducts(selectedCategory);
+        setLoading(false);
+        return;
+      }
+
+      setCart([]);
+      await fetchProducts(selectedCategory);
+      await fetchOrders(token);
+      setActiveTab("orders");
+      showToast(`✅ Order #${data.order_id} Confirmed! Total: ₹${data.total}`);
+    } catch (err) {
+      showToast("Checkout failed. Please try again.");
+    }
+    setLoading(false);
+  };
+
+  const handleAddProduct = async (e) => {
+    e.preventDefault();
+    if (!newProd.name || !newProd.price || !newProd.stock_qty) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/products`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(newProd)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(`❌ ${data.error}`);
+      } else {
+        setNewProd({ ...newProd, name: "", price: "", stock_qty: "" });
+        await fetchProducts(selectedCategory);
+        showToast("🌱 Harvest listed on Vyora!");
+      }
+    } catch (err) {
+      showToast("Error adding harvest");
+    }
+    setLoading(false);
+  };
+
+  const handleUpdateStock = async (productId, change) => {
+    try {
+      const res = await fetch(`${API_URL}/products/${productId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ change })
+      });
+      if (res.ok) await fetchProducts(selectedCategory);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDeleteProduct = async (productId) => {
+    try {
+      const res = await fetch(`${API_URL}/products/${productId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(`🚫 ${data.error}`);
+      await fetchProducts(selectedCategory);
+      showToast("🗑️ Harvest removed");
+    } catch (err) {
+      console.error(err);
+    }
+  };
+  if (!currentUser) {
+    return (
+      <div style={{ minHeight: "100vh", background: "#f0fdf4", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "system-ui, sans-serif", padding: 20 }}>
+        <div style={{ background: "#fff", padding: 32, borderRadius: 16, boxShadow: "0 10px 25px rgba(0,0,0,0.08)", width: "100%", maxWidth: 420 }}>
+          <h1 style={{ margin: "0 0 6px", color: "#15803d", fontSize: 28 }}>🌾 Vyora v2</h1>
+          <p style={{ margin: "0 0 20px", color: "#64748b", fontSize: 14 }}>Direct Farm-to-Home Marketplace • Secured by JWT & PostgreSQL</p>
+
+          <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+            <button
+              onClick={() => { setAuthMode("login"); setAuthError(""); }}
+              style={{ flex: 1, padding: 10, borderRadius: 8, border: "none", fontWeight: 600, cursor: "pointer", background: authMode === "login" ? "#16a34a" : "#e2e8f0", color: authMode === "login" ? "#fff" : "#334155" }}
+            >
+              Login
+            </button>
+            <button
+              onClick={() => { setAuthMode("signup"); setAuthError(""); }}
+              style={{ flex: 1, padding: 10, borderRadius: 8, border: "none", fontWeight: 600, cursor: "pointer", background: authMode === "signup" ? "#16a34a" : "#e2e8f0", color: authMode === "signup" ? "#fff" : "#334155" }}
+            >
+              Sign Up
+            </button>
+          </div>
+
+          <form onSubmit={handleAuthSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <input
+              placeholder="User ID (e.g., F101 or C201)"
+              value={formData.user_id}
+              onChange={(e) => setFormData({ ...formData, user_id: e.target.value })}
+              required
+              style={{ padding: 12, borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 14 }}
+            />
+
+            {authMode === "signup" && (
+              <>
+                <input
+                  placeholder="Full Name (e.g., Suresh)"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  required
+                  style={{ padding: 12, borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 14 }}
+                />
+                <select
+                  value={formData.role}
+                  onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                  style={{ padding: 12, borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 14 }}
+                >
+                  <option value="customer">Customer (Buy Produce)</option>
+                  <option value="farmer">Farmer (Sell Harvest)</option>
+                </select>
+                <input
+                  placeholder="Village / City (e.g., Hyderabad)"
+                  value={formData.village}
+                  onChange={(e) => setFormData({ ...formData, village: e.target.value })}
+                  required
+                  style={{ padding: 12, borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 14 }}
+                />
+              </>
+            )}
+
+            <input
+              type="password"
+              placeholder={authMode === "signup" ? "Strong Password (e.g., Vyora@123)" : "Password"}
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              required
+              style={{ padding: 12, borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 14 }}
+            />
+
+            {authMode === "signup" && (
+              <small style={{ color: "#64748b", fontSize: 12 }}>
+                Password Policy: 8+ chars, 1 uppercase, 1 number, 1 special symbol (@, #, $, !)
+              </small>
+            )}
+
+            {authError && (
+              <div style={{ background: "#fef2f2", color: "#dc2626", padding: 10, borderRadius: 8, fontSize: 13 }}>
+                {authError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              style={{ padding: 12, borderRadius: 8, border: "none", background: "#15803d", color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer" }}
+            >
+              {authLoading ? "Connecting to Server..." : authMode === "login" ? "Login Securely" : "Create Account"}
+            </button>
+          </form>
+
+          <div style={{ marginTop: 18, padding: 12, background: "#f8fafc", borderRadius: 8, fontSize: 12, color: "#475569" }}>
+            <strong>Quick Test Credentials (Password: Vyora@123):</strong>
+            <div>👨‍🌾 Farmer: F101 (Ramesh) or F102 (Lakshmi)</div>
+            <div>🛒 Customer: C201 (Indira)</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const myProducts = products.filter((p) => p.farmer_id === currentUser.user_id);
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#f8fafc", fontFamily: "system-ui, sans-serif" }}>
+      {toast && (
+        <div style={{ position: "fixed", bottom: 20, right: 20, background: "#0f172a", color: "#fff", padding: "12px 18px", borderRadius: 10, zIndex: 999, boxShadow: "0 8px 20px rgba(0,0,0,0.2)" }}>
+          {toast}
+        </div>
+      )}
+
+      <div style={{ background: "#15803d", color: "#fff", padding: "14px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+        <div>
+          <strong style={{ fontSize: 22 }}>🌾 Vyora v2</strong>
+          <span style={{ marginLeft: 12, fontSize: 13, background: "rgba(255,255,255,0.2)", padding: "4px 10px", borderRadius: 20 }}>
+            {currentUser.role === "farmer" ? "👨‍🌾" : "🛒"} {currentUser.name} ({currentUser.user_id} • {currentUser.village})
+          </span>
+        </div>
+
+        <div style={{ display: "flex", gap: 10 }}>
+          {currentUser.role === "customer" ? (
+            <>
+              <button onClick={() => setActiveTab("shop")} style={{ padding: "8px 14px", borderRadius: 8, border: "none", cursor: "pointer", fontWeight: 600, background: activeTab === "shop" ? "#fff" : "rgba(255,255,255,0.2)", color: activeTab === "shop" ? "#15803d" : "#fff" }}>
+                Market
+              </button>
+              <button onClick={() => setActiveTab("cart")} style={{ padding: "8px 14px", borderRadius: 8, border: "none", cursor: "pointer", fontWeight: 600, background: activeTab === "cart" ? "#fff" : "rgba(255,255,255,0.2)", color: activeTab === "cart" ? "#15803d" : "#fff" }}>
+                Basket ({cart.reduce((s, i) => s + i.qty, 0)})
+              </button>
+              <button onClick={() => setActiveTab("orders")} style={{ padding: "8px 14px", borderRadius: 8, border: "none", cursor: "pointer", fontWeight: 600, background: activeTab === "orders" ? "#fff" : "rgba(255,255,255,0.2)", color: activeTab === "orders" ? "#15803d" : "#fff" }}>
+                My Orders
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => setActiveTab("farmer")} style={{ padding: "8px 14px", borderRadius: 8, border: "none", cursor: "pointer", fontWeight: 600, background: activeTab === "farmer" ? "#fff" : "rgba(255,255,255,0.2)", color: activeTab === "farmer" ? "#15803d" : "#fff" }}>
+                My Harvest
+              </button>
+              <button onClick={() => setActiveTab("sales")} style={{ padding: "8px 14px", borderRadius: 8, border: "none", cursor: "pointer", fontWeight: 600, background: activeTab === "sales" ? "#fff" : "rgba(255,255,255,0.2)", color: activeTab === "sales" ? "#15803d" : "#fff" }}>
+                My Sales
+              </button>
+            </>
+          )}
+          <button onClick={handleLogout} style={{ padding: "8px 14px", borderRadius: 8, border: "none", cursor: "pointer", background: "#dc2626", color: "#fff", fontWeight: 600 }}>
+            Logout
+          </button>
+        </div>
+      </div>
+
+      <div style={{ maxWidth: 1000, margin: "24px auto", padding: "0 16px" }}>
+        {currentUser.role === "customer" && activeTab === "shop" && (
+          <>
+            <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+              {["All", "Vegetables", "Fruits", "Grains", "Dairy"].map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  style={{ padding: "8px 16px", borderRadius: 20, border: "none", cursor: "pointer", fontWeight: 600, background: selectedCategory === cat ? "#16a34a" : "#e2e8f0", color: selectedCategory === cat ? "#fff" : "#334155" }}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            {loading ? (
+              <p>Loading fresh harvest from PostgreSQL...</p>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 18 }}>
+                {products.map((p) => (
+                  <div key={p.product_id} style={{ background: "#fff", borderRadius: 12, overflow: "hidden", boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }}>
+                    <img src={p.image} alt={p.name} style={{ width: "100%", height: 150, objectFit: "cover" }} />
+                    <div style={{ padding: 14 }}>
+                      <span style={{ fontSize: 11, background: "#dcfce7", color: "#166534", padding: "3px 8px", borderRadius: 12, fontWeight: 600 }}>{p.category}</span>
+                      <h3 style={{ margin: "8px 0 4px" }}>{p.name}</h3>
+                      <p style={{ margin: "0 0 10px", fontSize: 12, color: "#64748b" }}>By {p.farmer_name} ({p.farmer_village})</p>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                        <strong style={{ fontSize: 18, color: "#15803d" }}>₹{p.price}</strong>
+                        <span style={{ fontSize: 12, color: p.stock_qty > 0 ? "#475569" : "#dc2626" }}>
+                          {p.stock_qty > 0 ? `${p.stock_qty} in stock` : "Sold Out"}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => addToCart(p)}
+                        disabled={p.stock_qty <= 0}
+                        style={{ width: "100%", padding: 10, borderRadius: 8, border: "none", fontWeight: 600, cursor: p.stock_qty > 0 ? "pointer" : "not-allowed", background: p.stock_qty > 0 ? "#16a34a" : "#cbd5e1", color: "#fff" }}
+                      >
+                        {p.stock_qty > 0 ? "+ Add to Basket" : "Out of Stock"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        {currentUser.role === "customer" && activeTab === "cart" && (
+          <div style={{ background: "#fff", padding: 24, borderRadius: 12, boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }}>
+            <h2 style={{ marginTop: 0 }}>🛒 Your Basket</h2>
+            {cart.length === 0 ? (
+              <p style={{ color: "#64748b" }}>Your basket is empty.</p>
+            ) : (
+              <>
+                {cart.map((item) => (
+                  <div key={item.product_id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0", borderBottom: "1px solid #e2e8f0" }}>
+                    <div>
+                      <strong>{item.name}</strong>
+                      <div style={{ fontSize: 13, color: "#64748b" }}>₹{item.price} each</div>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <button onClick={() => updateCartQty(item.product_id, -1)} style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid #cbd5e1", cursor: "pointer" }}>-</button>
+                      <strong>{item.qty}</strong>
+                      <button onClick={() => updateCartQty(item.product_id, 1)} style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid #cbd5e1", cursor: "pointer" }}>+</button>
+                      <strong style={{ minWidth: 60, textAlign: "right" }}>₹{item.price * item.qty}</strong>
+                    </div>
+                  </div>
+                ))}
+                <div style={{ marginTop: 20, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <h3>Total: ₹{cartTotal}</h3>
+                  <button onClick={handleCheckout} disabled={loading} style={{ padding: "12px 24px", borderRadius: 8, border: "none", background: "#15803d", color: "#fff", fontWeight: 700, fontSize: 16, cursor: "pointer" }}>
+                    {loading ? "Processing Atomic Order..." : "Confirm & Pay"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {currentUser.role === "customer" && activeTab === "orders" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <h2 style={{ margin: 0 }}>📦 My Orders</h2>
+            {orders
+              .filter((o) => o.customer_id === currentUser.user_id)
+              .map((o) => {
+                const parsedItems = typeof o.items === "string" ? JSON.parse(o.items) : o.items;
+                return (
+                  <div key={o.order_id} style={{ background: "#fff", padding: 18, borderRadius: 12, boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                      <strong>Order #{o.order_id}</strong>
+                      <strong style={{ color: "#15803d" }}>Total Paid: ₹{o.total}</strong>
+                    </div>
+                    {parsedItems.map((it, idx) => (
+                      <div key={idx} style={{ fontSize: 14, color: "#475569" }}>
+                        • {it.name} × {it.qty} (₹{it.price * it.qty})
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+          </div>
+        )}
+
+        {currentUser.role === "farmer" && activeTab === "farmer" && (
+          <>
+            <form onSubmit={handleAddProduct} style={{ background: "#fff", padding: 20, borderRadius: 12, marginBottom: 24, boxShadow: "0 4px 12px rgba(0,0,0,0.06)", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+              <input placeholder="Crop Name" value={newProd.name} onChange={(e) => setNewProd({ ...newProd, name: e.target.value })} required style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }} />
+              <select value={newProd.category} onChange={(e) => setNewProd({ ...newProd, category: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }}>
+                <option>Vegetables</option>
+                <option>Fruits</option>
+                <option>Grains</option>
+                <option>Dairy</option>
+              </select>
+              <input type="number" placeholder="Price (₹)" value={newProd.price} onChange={(e) => setNewProd({ ...newProd, price: e.target.value })} required style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }} />
+              <input type="number" placeholder="Stock Qty" value={newProd.stock_qty} onChange={(e) => setNewProd({ ...newProd, stock_qty: e.target.value })} required style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }} />
+              <input placeholder="Image URL" value={newProd.image} onChange={(e) => setNewProd({ ...newProd, image: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }} />
+              <button type="submit" style={{ padding: 10, borderRadius: 8, border: "none", background: "#15803d", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+                + List Harvest
+              </button>
+            </form>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 18 }}>
+              {myProducts.map((p) => (
+                <div key={p.product_id} style={{ background: "#fff", borderRadius: 12, padding: 14, boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }}>
+                  <img src={p.image} alt={p.name} style={{ width: "100%", height: 130, objectFit: "cover", borderRadius: 8 }} />
+                  <h3 style={{ margin: "10px 0 4px" }}>{p.name}</h3>
+                  <p style={{ margin: "0 0 10px", fontSize: 13, color: "#475569" }}>₹{p.price} • Stock: {p.stock_qty}</p>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={() => handleUpdateStock(p.product_id, 5)} style={{ flex: 1, padding: 8, borderRadius: 6, border: "none", background: "#dcfce7", color: "#166534", fontWeight: 600, cursor: "pointer" }}>+5 Stock</button>
+                    <button onClick={() => handleDeleteProduct(p.product_id)} style={{ padding: 8, borderRadius: 6, border: "none", background: "#fee2e2", color: "#dc2626", fontWeight: 600, cursor: "pointer" }}>Delete</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {currentUser.role === "farmer" && activeTab === "sales" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <h2 style={{ margin: 0 }}>💰 My Sales & Earnings</h2>
+            {orders.map((o) => {
+              const parsedItems = typeof o.items === "string" ? JSON.parse(o.items) : o.items;
+              const mine = parsedItems.filter((i) => i.farmer_id === currentUser.user_id);
+              if (mine.length === 0) return null;
+              const earned = mine.reduce((s, i) => s + i.price * i.qty, 0);
+              return (
+                <div key={o.order_id} style={{ background: "#fff", padding: 18, borderRadius: 12, boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <strong>Order #{o.order_id} (Buyer: {o.customer_id})</strong>
+                    <strong style={{ color: "#15803d" }}>Earned: ₹{earned}</strong>
+                  </div>
+                  {mine.map((it, idx) => (
+                    <div key={idx} style={{ fontSize: 14, color: "#475569", marginTop: 4 }}>
+                      • {it.name} × {it.qty} = ₹{it.price * it.qty}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
-},
-React.createElement("div", { style: { maxWidth: "360px", width: "100%", padding: "22px", backgroundColor: "rgba(255, 255, 255, 0.25)", backdropFilter: "blur(12px)", border: "1px solid rgba(255, 255, 255, 0.45)", borderRadius: "18px", textAlign: "center", boxShadow: "0 10px 30px rgba(0,0,0,0.25)" } },
-React.createElement("input", {
-placeholder: "Enter ID (F101, F102, or C201)",
-value: loginInput,
-onChange: e => setLoginInput(e.target.value),
-style: { width: "100%", padding: "12px", marginBottom: "10px", boxSizing: "border-box", borderRadius: "10px", border: "none", backgroundColor: "rgba(255,255,255,0.92)", color: "#0f172a", fontSize: "15px", outline: "none" }
-}),
-React.createElement("button", {
-onClick: handleLogin,
-style: { width: "100%", padding: "12px", backgroundColor: "#15803d", color: "white", border: "none", borderRadius: "10px", cursor: "pointer", fontWeight: "bold", fontSize: "15px" }
-}, "Enter Vyora Marketplace"),
-loginError && React.createElement("p", { style: { color: "white", backgroundColor: "rgba(185,28,28,0.85)", padding: "6px", borderRadius: "6px", fontSize: "13px", marginTop: "10px", marginBottom: 0 } }, loginError)
-)
-);
-}
-if (currentUser.role === "farmer") {
-const myProducts = products.filter(p => p.farmer_id === currentUser.user_id);
-let farmerSales = [];
-let totalEarned = 0;
-orders.forEach(o => {
-(o.items || []).filter(i => i.farmer_id === currentUser.user_id).forEach(soldItem => {
-farmerSales.push({ ...soldItem, order_id: o.order_id, buyer: o.customer_id });
-totalEarned += soldItem.price * soldItem.qty;
-});
-});
-return React.createElement("div", { style: fullDashboardStyle },
-renderNavbar(),
-React.createElement("div", { style: innerContainerStyle },
-showHistory ? React.createElement("div", { style: { padding: "20px", backgroundColor: "white", borderRadius: "12px", border: "1px solid #bbf7d0" } },
-React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
-React.createElement("h3", { style: { margin: 0 } }, "💰 Sales History — Total Earned: ₹" + totalEarned),
-React.createElement("button", { onClick: () => setShowHistory(false) }, "Close")
-),
-farmerSales.length === 0 ? React.createElement("p", null, "No sales yet.") : farmerSales.map((s, idx) =>
-React.createElement("p", { key: idx, style: { borderBottom: "1px solid #dcfce7", paddingBottom: "6px" } }, "Order #" + s.order_id + " (Buyer: " + s.buyer + ") — Sold " + s.qty + " x " + s.name + " = ₹" + (s.price * s.qty))
-)
-) : React.createElement("div", null,
-React.createElement("form", { onSubmit: handleAddProduct, style: { display: "flex", gap: "8px", marginBottom: "20px", flexWrap: "wrap", backgroundColor: "#f0fdf4", padding: "14px", borderRadius: "12px", border: "1px solid #bbf7d0" } },
-React.createElement("input", { placeholder: "Item (e.g. Coconut, Paneer)", value: newName, onChange: e => setNewName(e.target.value), style: { padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" } }),
-React.createElement("select", { value: newCategory, onChange: e => setNewCategory(e.target.value), style: { padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" } },
-React.createElement("option", null, "Vegetables"),
-React.createElement("option", null, "Fruits"),
-React.createElement("option", null, "Dairy & Honey")
-),
-React.createElement("input", { type: "number", placeholder: "Price (₹)", value: newPrice, onChange: e => setNewPrice(e.target.value), style: { width: "90px", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" } }),
-React.createElement("input", { type: "number", placeholder: "Stock", value: newStock, onChange: e => setNewStock(e.target.value), style: { width: "80px", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" } }),
-React.createElement("input", { placeholder: "Photo URL (optional)", value: newImage, onChange: e => setNewImage(e.target.value), style: { width: "160px", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" } }),
-React.createElement("button", { type: "submit", style: { backgroundColor: "#15803d", color: "white", border: "none", padding: "8px 16px", borderRadius: "6px", cursor: "pointer", fontWeight: "bold" } }, "+ Add Harvest")
-),
-React.createElement("h3", null, "My Listed Harvest (" + myProducts.length + ")"),
-myProducts.map(p =>
-React.createElement("div", { key: p.product_id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid #e2e8f0", backgroundColor: "white", padding: "12px", marginBottom: "8px", borderRadius: "10px" } },
-React.createElement("div", { style: { display: "flex", alignItems: "center", gap: "12px" } },
-React.createElement("img", { src: p.image, alt: p.name, style: { width: "54px", height: "44px", objectFit: "cover", borderRadius: "8px" } }),
-React.createElement("span", null, p.name + " (" + p.category + ") — ₹" + p.price + " | Stock: " + p.stock_qty)
-),
-React.createElement("div", { style: { display: "flex", gap: "6px" } },
-React.createElement("button", { onClick: () => handleUpdateStock(p.product_id, -1) }, "-1"),
-React.createElement("button", { onClick: () => handleUpdateStock(p.product_id, 1) }, "+1"),
-React.createElement("button", { onClick: () => handleDeleteProduct(p.product_id), style: { color: "red" } }, "Remove")
-)
-)
-)
-)
-)
-);
-}
-let visibleProducts = products.filter(p => {
-const matchesCat = selectedCategory === "All" || p.category === selectedCategory;
-const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
-return matchesCat && matchesSearch;
-});
-if (sortOrder === "low") visibleProducts = [...visibleProducts].sort((a, b) => a.price - b.price);
-if (sortOrder === "high") visibleProducts = [...visibleProducts].sort((a, b) => b.price - a.price);
-const myOrders = orders.filter(o => o.customer_id === currentUser.user_id);
-return React.createElement("div", { style: fullDashboardStyle },
-renderNavbar(),
-React.createElement("div", { style: innerContainerStyle },
-showHistory ? React.createElement("div", { style: { padding: "20px", backgroundColor: "white", borderRadius: "12px", border: "1px solid #bbf7d0" } },
-React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
-React.createElement("h3", { style: { margin: 0 } }, "📦 My Order History (" + myOrders.length + ")"),
-React.createElement("button", { onClick: () => setShowHistory(false) }, "Close")
-),
-myOrders.length === 0 ? React.createElement("p", null, "No orders placed yet.") : myOrders.map(o => {
-const receiptTotal = o.total !== undefined ? o.total : (o.items || []).reduce((sum, item) => sum + item.price * item.qty, 0);
-return React.createElement("div", { key: o.order_id, style: { borderBottom: "1px solid #dcfce7", padding: "8px 0" } },
-React.createElement("strong", null, "Order #" + o.order_id + " — Paid: ₹" + receiptTotal),
-(o.items || []).map(i => React.createElement("p", { key: i.product_id, style: { margin: "2px 0 0 12px", fontSize: "14px" } }, "• " + i.name + " x " + i.qty + " (₹" + (i.price * i.qty) + ")"))
-);
-})
-) : React.createElement("div", null,
-React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "18px" } },
-React.createElement("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
-["All", "Fruits", "Vegetables", "Dairy & Honey"].map(cat =>
-React.createElement("button", { key: cat, onClick: () => setSelectedCategory(cat), style: { padding: "7px 15px", borderRadius: "20px", border: "1px solid #15803d", backgroundColor: selectedCategory === cat ? "#15803d" : "white", color: selectedCategory === cat ? "white" : "#15803d", cursor: "pointer", fontWeight: "bold" } }, cat)
-)
-),
-React.createElement("div", { style: { display: "flex", gap: "8px" } },
-React.createElement("input", { placeholder: "Search coconut, paneer...", value: searchQuery, onChange: e => setSearchQuery(e.target.value), style: { padding: "7px 10px", borderRadius: "8px", border: "1px solid #cbd5e1" } }),
-React.createElement("select", { value: sortOrder, onChange: e => setSortOrder(e.target.value), style: { padding: "7px", borderRadius: "8px", border: "1px solid #cbd5e1" } },
-React.createElement("option", { value: "default" }, "Sort: Default"),
-React.createElement("option", { value: "low" }, "Price: Low to High"),
-React.createElement("option", { value: "high" }, "Price: High to Low")
-)
-)
-),
-React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: "16px" } },
-visibleProducts.map(p => {
-const seller = USERS_TABLE.find(u => u.user_id === p.farmer_id) || { name: "Village Farmer", village: "Telangana" };
-return React.createElement("div", { key: p.product_id, style: { border: "1px solid #cbd5e1", borderRadius: "12px", overflow: "hidden", backgroundColor: "white", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" } },
-React.createElement("img", { src: p.image, alt: p.name, style: { width: "100%", height: "145px", objectFit: "cover" } }),
-React.createElement("div", { style: { padding: "12px" } },
-React.createElement("small", { style: { color: "#15803d", fontWeight: "bold" } }, p.category),
-React.createElement("h3", { style: { margin: "4px 0" } }, p.name),
-React.createElement("p", { style: { margin: "2px 0", fontSize: "13px", color: "#475569" } }, "👨‍🌾 " + seller.name + " (" + seller.village + ")"),
-React.createElement("p", { style: { margin: "6px 0", fontWeight: "bold", fontSize: "15px" } }, "₹" + p.price + " • Stock: " + p.stock_qty),
-React.createElement("button", {
-onClick: () => handleAddToCart(p),
-disabled: p.stock_qty === 0,
-style: { marginTop: "6px", width: "100%", padding: "9px", backgroundColor: p.stock_qty === 0 ? "#94a3b8" : "#15803d", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "bold" }
-}, p.stock_qty === 0 ? "Out of Stock" : "Add to Cart")
-)
-);
-})
-),
-React.createElement("div", { style: { marginTop: "30px", padding: "16px", backgroundColor: "#f0fdf4", borderRadius: "12px", border: "1px solid #bbf7d0" } },
-React.createElement("h3", { style: { marginTop: 0 } }, "🛒 My Cart (" + cart.length + " items)"),
-cart.map(item =>
-React.createElement("div", { key: item.product_id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px", backgroundColor: "white", padding: "8px 12px", borderRadius: "8px" } },
-React.createElement("span", null, item.name + " — Qty: " + item.qty + " (₹" + (item.price * item.qty) + ")"),
-React.createElement("div", { style: { display: "flex", gap: "6px" } },
-React.createElement("button", { onClick: () => handleUpdateCartQty(item.product_id, -1) }, "-1"),
-React.createElement("button", { onClick: () => handleUpdateCartQty(item.product_id, 1) }, "+1")
-)
-)
-),
-cart.length > 0 && React.createElement("div", null,
-React.createElement("h4", null, "Total Bill: ₹" + totalBill),
-React.createElement("button", { onClick: handleCheckout, style: { padding: "10px 22px", backgroundColor: "#2563eb", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "bold" } }, "Buy Now & Update Stock")
-)
-)
-)
-)
-);
-        }
