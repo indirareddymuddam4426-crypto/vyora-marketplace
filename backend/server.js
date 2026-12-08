@@ -129,7 +129,9 @@ app.post('/products', verifyToken, verifyFarmer, async (req, res) => {
         const product_id = Date.now();
         await db.query(
             'INSERT INTO products (product_id, farmer_id, name, category, price, stock_qty, image) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-           
+               [product_id, req.user.user_id, name, category, Number(price), Number(stock_qty), image]
+
+
         );
         res.status(201).json({ product_id, farmer_id: req.user.user_id, name, category, price: Number(price), stock_qty: Number(stock_qty), image });
     } catch (err) {
