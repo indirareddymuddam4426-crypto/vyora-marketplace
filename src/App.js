@@ -1,13 +1,6 @@
  import React, { useState, useEffect } from "react";
+
 const API_URL = "https://" + "vyora-backend-yey1" + ".onrender.com";
-  const CATEGORY_BADGES = {
-  Vegetables: { emoji: "🥬", bg: "#dcfce7" },
-  Fruits: { emoji: "🥭", bg: "#fef3c7" },
-  Grains: { emoji: "🌾", bg: "#fef9c3" },
-  Dairy: { emoji: "🥛", bg: "#e0f2fe" }
-};
-
-
 
 
 
@@ -133,22 +126,14 @@ export default function App() {
     }
     showToast(`Added ${product.name} to basket`);
   };
+
   const updateCartQty = (id, change) => {
     setCart(
       cart
-        .map((item) => {
-          if (item.product_id !== id) return item;
-          if (change > 0 && item.qty + change > item.stock_qty) {
-            showToast(`Only ${item.stock_qty} available in stock!`);
-            return item;
-          }
-          return { ...item, qty: item.qty + change };
-        })
+        .map((item) => (item.product_id === id ? { ...item, qty: item.qty + change } : item))
         .filter((item) => item.qty >= 1)
     );
   };
-
-  
 
   const handleCheckout = async () => {
     if (cart.length === 0) return;
@@ -407,13 +392,7 @@ export default function App() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 18 }}>
                 {products.map((p) => (
                   <div key={p.product_id} style={{ background: "#fff", borderRadius: 12, overflow: "hidden", boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }}>
-                    <div style={{ width: "100%", height: 140, background: (CATEGORY_BADGES[p.category] || CATEGORY_BADGES.Vegetables).bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 56 }}>
-  {(CATEGORY_BADGES[p.category] || CATEGORY_BADGES.Vegetables).emoji}
-</div>
-
-
-
-
+                    <img src={p.image} alt={p.name} style={{ width: "100%", height: 150, objectFit: "cover" }} />
                     <div style={{ padding: 14 }}>
                       <span style={{ fontSize: 11, background: "#dcfce7", color: "#166534", padding: "3px 8px", borderRadius: 12, fontWeight: 600 }}>{p.category}</span>
                       <h3 style={{ margin: "8px 0 4px" }}>{p.name}</h3>
@@ -515,13 +494,7 @@ export default function App() {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 18 }}>
               {myProducts.map((p) => (
                 <div key={p.product_id} style={{ background: "#fff", borderRadius: 12, padding: 14, boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }}>
-                 <div style={{ width: "100%", height: 120, background: (CATEGORY_BADGES[p.category] || CATEGORY_BADGES.Vegetables).bg, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 48 }}>
-  {(CATEGORY_BADGES[p.category] || CATEGORY_BADGES.Vegetables).emoji}
-</div>
-
-
-
-
+                  <img src={p.image} alt={p.name} style={{ width: "100%", height: 130, objectFit: "cover", borderRadius: 8 }} />
                   <h3 style={{ margin: "10px 0 4px" }}>{p.name}</h3>
                   <p style={{ margin: "0 0 10px", fontSize: 13, color: "#475569" }}>₹{p.price} • Stock: {p.stock_qty}</p>
                   <div style={{ display: "flex", gap: 8 }}>
