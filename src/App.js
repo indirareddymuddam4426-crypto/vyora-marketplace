@@ -124,14 +124,22 @@ export default function App() {
     }
     showToast(`Added ${product.name} to basket`);
   };
-
   const updateCartQty = (id, change) => {
     setCart(
       cart
-        .map((item) => (item.product_id === id ? { ...item, qty: item.qty + change } : item))
+        .map((item) => {
+          if (item.product_id !== id) return item;
+          if (change > 0 && item.qty + change > item.stock_qty) {
+            showToast(`Only ${item.stock_qty} available in stock!`);
+            return item;
+          }
+          return { ...item, qty: item.qty + change };
+        })
         .filter((item) => item.qty >= 1)
     );
   };
+
+  
 
   const handleCheckout = async () => {
     if (cart.length === 0) return;
